@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Badge, Button, Card, ClaimStatusBadge, Empty, Field, Modal, PageHeader, PhotoButton, Progress, ResponsiveTable } from '../components/ui'
+import { Badge, Button, Card, ClaimStatusBadge, confirmAsk, Empty, Field, Modal, PageHeader, PhotoButton, Progress, ResponsiveTable } from '../components/ui'
 import { insert, isDemo, nowIso, resetDemo, update, useTable } from '../lib/db'
 import { useI18n, type TKey } from '../lib/i18n'
 import { revenueOf } from '../lib/orders'
@@ -221,7 +221,7 @@ export function SettingsPage() {
       {isDemo && (
         <Card title={t('demo_mode')}>
           <p className="mb-3 text-sm text-slate-600">{t('demo_explain')}</p>
-          <Button variant="danger" onClick={() => { if (window.confirm(t('reset_demo') + ' ?')) resetDemo() }}>{t('reset_demo')}</Button>
+          <Button variant="danger" onClick={async () => { if (await confirmAsk(t('reset_demo') + ' ?')) resetDemo() }}>{t('reset_demo')}</Button>
         </Card>
       )}
     </div>

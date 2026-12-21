@@ -125,7 +125,7 @@ export function Shell() {
       {/* barre latérale ordinateur */}
       <aside className="no-print hidden w-60 shrink-0 flex-col border-e border-slate-200 bg-white md:flex">
         <div className="flex items-center gap-2 px-4 py-4">
-          <img src="/favicon.svg" alt="" className="h-8 w-8" />
+          <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" className="h-8 w-8" />
           <div>
             <div className="font-bold leading-tight text-brand-800">{t('app_name')}</div>
             <SyncPill />
@@ -141,7 +141,7 @@ export function Shell() {
         {/* en-tête téléphone */}
         <header className="no-print sticky top-0 z-30 flex items-center justify-between border-b border-slate-200 bg-white/95 px-4 py-2 backdrop-blur md:hidden">
           <div className="flex items-center gap-2">
-            <img src="/favicon.svg" alt="" className="h-7 w-7" />
+            <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" className="h-7 w-7" />
             <span className="font-bold text-brand-800">{t('app_name')}</span>
           </div>
           <SyncPill />

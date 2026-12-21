@@ -327,6 +327,39 @@ export function downloadCsv(filename: string, header: string[], rows: (string | 
   setTimeout(() => URL.revokeObjectURL(a.href), 1000)
 }
 
-export function confirmAction(message: string) {
-  return window.confirm(message)
+/* ---------------------------------------------- boîtes de dialogue intégrées
+   (remplacent confirm/prompt/alert du navigateur : plus lisibles au téléphone,
+   traduites, et utilisables dans les cadres sécurisés qui les bloquent) */
+
+type DialogReq = { message: string; input?: boolean; okOnly?: boolean; danger?: boolean; resolve: (v: string | null) => void }
+let pushDialog: ((r: DialogReq) => void) | null = null
+
+/** Renvoie null si annulé, sinon le texte saisi ('' pour une simple confirmation). */
+export function ask(message: string, opts: { input?: boolean; okOnly?: boolean; danger?: boolean } = {}): Promise<string | null> {
+  return new Promise((resolve) => {
+    if (!pushDialog) return resolve(opts.input ? '' : '')
+    pushDialog({ message, ...opts, resolve })
+  })
+}
+export const confirmAsk = async (message: string) => (await ask(message, { danger: true })) !== null
+export const notify = async (message: string) => { await ask(message, { okOnly: true }) }
+
+export function DialogHost() {
+  const { t } = useI18n()
+  const [req, setReq] = useState<DialogReq | null>(null)
+  const [text, setText] = useState('')
+  useEffect(() => {
+    pushDialog = (r) => { setText(''); setReq(r) }
+    return () => { pushDialog = null }
+  }, [])
+  if (!req) return null
+  const done = (v: string | null) => { req.resolve(v); setReq(null) }
+  return (
+    <Modal open onClose={() => done(req.okOnly ? '' : null)} title={req.message} footer={<>
+      {!req.okOnly && <Button variant="secondary" onClick={() => done(null)}>{t('cancel')}</Button>}
+      <Button variant={req.danger ? 'danger' : 'primary'} onClick={() => done(req.input ? text : '')} autoFocus>OK</Button>
+    </>}>
+      {req.input ? <textarea rows={3} autoFocus value={text} onChange={(e) => setText(e.target.value)} className="w-full" /> : <span />}
+    </Modal>
+  )
 }

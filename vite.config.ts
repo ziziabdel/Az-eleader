@@ -3,11 +3,16 @@ import tailwindcss from '@tailwindcss/vite'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
+// VITE_ARTIFACT=1 : version de démonstration publiable comme page statique (chemins relatifs, sans service worker)
+const artifact = !!process.env.VITE_ARTIFACT
+
 export default defineConfig({
+  base: artifact ? './' : '/',
+  build: artifact ? { outDir: 'dist-demo' } : {},
   plugins: [
     react(),
     tailwindcss(),
-    VitePWA({
+    !artifact && VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg'],
       manifest: {

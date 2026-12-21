@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom'
 import { OrderBuilder } from '../components/OrderBuilder'
-import { Badge, Empty, PageHeader } from '../components/ui'
+import { Badge, Empty, notify, PageHeader } from '../components/ui'
 import { useTable } from '../lib/db'
 import { useI18n } from '../lib/i18n'
 import { activePromotions } from '../lib/pricing'
@@ -32,7 +32,7 @@ export function CatalogPage() {
           ))}
         </div>
       )}
-      <OrderBuilder customer={customer} mode="portal" onDone={(o) => { alert(t('order_sent', { n: o.number })); nav(`/orders/${o.id}`) }} />
+      <OrderBuilder customer={customer} mode="portal" onDone={async (o) => { await notify(t('order_sent', { n: o.number })); nav(`/orders/${o.id}`) }} />
     </div>
   )
 }

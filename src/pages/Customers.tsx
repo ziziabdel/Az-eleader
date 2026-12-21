@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { MapView } from '../components/charts'
-import { Badge, Button, Card, downloadCsv, Empty, Field, Modal, OrderStatusBadge, PageHeader, Progress, ResponsiveTable, SearchBox, StatTile } from '../components/ui'
+import { Badge, Button, Card, downloadCsv, Empty, Field, Modal, OrderStatusBadge, PageHeader, Progress, ResponsiveTable, SearchBox, StatTile, confirmAsk } from '../components/ui'
 import { insert, remove, update, useTable } from '../lib/db'
 import { useI18n, type TKey } from '../lib/i18n'
 import { revenueOf, visibleCustomers } from '../lib/orders'
@@ -32,7 +32,7 @@ export function CustomerForm({ initial, onClose }: { initial: Customer | null; o
   }
   return (
     <Modal open onClose={onClose} title={initial ? t('edit') : t('new')} wide footer={<>
-      {initial && isStaff && <Button variant="danger" className="me-auto" onClick={() => { if (window.confirm(t('confirm_delete'))) { remove('customers', initial.id); onClose() } }}>{t('delete')}</Button>}
+      {initial && isStaff && <Button variant="danger" className="me-auto" onClick={async () => { if (await confirmAsk(t('confirm_delete'))) { remove('customers', initial.id); onClose() } }}>{t('delete')}</Button>}
       <Button variant="secondary" onClick={onClose}>{t('cancel')}</Button>
       <Button onClick={save}>{t('save')}</Button>
     </>}>

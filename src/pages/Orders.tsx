@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ProductImage } from '../components/OrderBuilder'
-import { Badge, Button, Card, downloadCsv, Empty, OrderStatusBadge, PageHeader, ResponsiveTable, SearchBox } from '../components/ui'
+import { ask, Badge, Button, Card, downloadCsv, Empty, OrderStatusBadge, PageHeader, ResponsiveTable, SearchBox } from '../components/ui'
 import { byId, useTable } from '../lib/db'
 import { useI18n, type TKey } from '../lib/i18n'
 import { NEXT_STATUS, setOrderStatus, visibleOrders } from '../lib/orders'
@@ -113,10 +113,10 @@ export function OrderDetail() {
   const isStaff = me.role === 'admin' || me.role === 'manager'
   const next = NEXT_STATUS[order.status]
 
-  const act = (s: OrderStatus) => {
+  const act = async (s: OrderStatus) => {
     let reason = ''
     if (s === 'refusee' || s === 'annulee') {
-      const r = window.prompt(t('reason'))
+      const r = await ask(`${t(s === 'refusee' ? 'reject' : 'cancel_order')} · ${t('reason')}`, { input: true, danger: true })
       if (r === null) return
       reason = r
     }

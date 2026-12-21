@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ProductImage } from '../components/OrderBuilder'
-import { Badge, Button, Card, downloadCsv, Field, Modal, PageHeader, ResponsiveTable, SearchBox } from '../components/ui'
+import { Badge, Button, Card, downloadCsv, Field, Modal, PageHeader, ResponsiveTable, SearchBox, confirmAsk } from '../components/ui'
 import { insert, remove, update, useTable } from '../lib/db'
 import { useI18n } from '../lib/i18n'
 import { useMe } from '../lib/session'
@@ -27,7 +27,7 @@ function ProductForm({ initial, onClose }: { initial: Product | null; onClose: (
   }
   return (
     <Modal open onClose={onClose} title={initial ? t('edit') : t('new')} wide footer={<>
-      {initial && <Button variant="danger" className="me-auto" onClick={() => { if (window.confirm(t('confirm_delete'))) { remove('products', initial.id); onClose() } }}>{t('delete')}</Button>}
+      {initial && <Button variant="danger" className="me-auto" onClick={async () => { if (await confirmAsk(t('confirm_delete'))) { remove('products', initial.id); onClose() } }}>{t('delete')}</Button>}
       <Button variant="secondary" onClick={onClose}>{t('cancel')}</Button>
       <Button onClick={save}>{t('save')}</Button>
     </>}>

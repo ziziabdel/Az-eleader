@@ -19,7 +19,7 @@ export default function Login() {
       <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
         <div className="mb-5 flex items-start justify-between">
           <div className="flex items-center gap-3">
-            <img src="/favicon.svg" alt="" className="h-11 w-11" />
+            <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" className="h-11 w-11" />
             <div>
               <h1 className="text-xl font-bold text-brand-800">{t('app_name')}</h1>
               <p className="text-xs text-slate-500">{t('tagline')}</p>

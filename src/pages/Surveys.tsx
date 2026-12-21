@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { BarList } from '../components/charts'
-import { Badge, Button, Card, downloadCsv, Empty, Field, Modal, PageHeader, PhotoButton } from '../components/ui'
+import { Badge, Button, Card, downloadCsv, Empty, Field, Modal, PageHeader, PhotoButton, confirmAsk } from '../components/ui'
 import { insert, remove, uid, update, useTable } from '../lib/db'
 import { useI18n, type TKey } from '../lib/i18n'
 import { useMe } from '../lib/session'
@@ -71,7 +71,7 @@ function SurveyEditor({ initial, onClose }: { initial: Survey | null; onClose: (
   }
   return (
     <Modal open onClose={onClose} wide title={initial ? t('edit') : t('new')} footer={<>
-      {initial && <Button variant="danger" className="me-auto" onClick={() => { if (window.confirm(t('confirm_delete'))) { remove('surveys', initial.id); onClose() } }}>{t('delete')}</Button>}
+      {initial && <Button variant="danger" className="me-auto" onClick={async () => { if (await confirmAsk(t('confirm_delete'))) { remove('surveys', initial.id); onClose() } }}>{t('delete')}</Button>}
       <Button variant="secondary" onClick={onClose}>{t('cancel')}</Button>
       <Button onClick={save} disabled={!s.name || !s.questions.length}>{t('save')}</Button>
     </>}>

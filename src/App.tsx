@@ -1,5 +1,6 @@
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, HashRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { Shell } from './components/Shell'
+import { DialogHost } from './components/ui'
 import { I18nProvider } from './lib/i18n'
 import { SessionProvider, useSession } from './lib/session'
 import type { Role } from './lib/types'
@@ -56,13 +57,17 @@ function AppRoutes() {
   )
 }
 
+// version « page publiée » : routage par # (pas de réécriture d'URL côté serveur)
+const Router = import.meta.env.VITE_ARTIFACT ? HashRouter : BrowserRouter
+
 export default function App() {
   return (
     <I18nProvider>
       <SessionProvider>
-        <BrowserRouter>
+        <Router>
           <AppRoutes />
-        </BrowserRouter>
+        </Router>
+        <DialogHost />
       </SessionProvider>
     </I18nProvider>
   )

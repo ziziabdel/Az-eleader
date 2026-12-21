@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
-import { flush, isDemo, pull, useSyncStatus } from '../lib/db'
+import { flush, isDemo, pull, useSyncStatus, useTable } from '../lib/db'
 import { useI18n, type TKey } from '../lib/i18n'
 import { useSession } from '../lib/session'
 import type { Lang, Role } from '../lib/types'
@@ -18,6 +18,8 @@ const NAV: Record<Role, NavItem[]> = {
     { to: '/visits', label: 'nav_visits', icon: '📍' },
     { to: '/surveys', label: 'nav_surveys', icon: '📋' },
     { to: '/audits', label: 'nav_audits', icon: '🔎' },
+    { to: '/vehicles', label: 'nav_vehicles', icon: '🚚' },
+    { to: '/payments', label: 'nav_payments', icon: '💰' },
     { to: '/claims', label: 'nav_claims', icon: '💬' },
     { to: '/targets', label: 'nav_targets', icon: '🎯' },
     { to: '/users', label: 'nav_users', icon: '👥' },
@@ -29,6 +31,8 @@ const NAV: Record<Role, NavItem[]> = {
     { to: '/customers', label: 'nav_customers', icon: '🏪' },
     { to: '/visits', label: 'nav_visits', icon: '📍' },
     { to: '/routes', label: 'nav_routes', icon: '🗺️' },
+    { to: '/vehicles', label: 'nav_vehicles', icon: '🚚' },
+    { to: '/payments', label: 'nav_payments', icon: '💰' },
     { to: '/audits', label: 'nav_audits', icon: '🔎' },
     { to: '/claims', label: 'nav_claims', icon: '💬' },
     { to: '/targets', label: 'nav_targets', icon: '🎯' },
@@ -39,10 +43,16 @@ const NAV: Record<Role, NavItem[]> = {
     { to: '/today', label: 'nav_today', icon: '🗺️' },
     { to: '/customers', label: 'nav_customers', icon: '🏪' },
     { to: '/orders', label: 'nav_my_orders', icon: '🧾' },
+    { to: '/van', label: 'nav_van', icon: '🚚' },
     { to: '/me', label: 'my_month', icon: '🎯' },
   ],
   merch: [
     { to: '/today', label: 'nav_today', icon: '🗺️' },
+    { to: '/customers', label: 'nav_customers', icon: '🏪' },
+  ],
+  driver: [
+    { to: '/deliveries', label: 'nav_deliveries', icon: '🚚' },
+    { to: '/van', label: 'nav_van', icon: '📦' },
     { to: '/customers', label: 'nav_customers', icon: '🏪' },
   ],
   customer: [
@@ -103,8 +113,10 @@ export function Shell() {
   const { t } = useI18n()
   const [more, setMore] = useState(false)
   const loc = useLocation()
+  const vehicles = useTable('vehicles')
   if (!user) return null
-  const items = NAV[user.role]
+  // l'onglet « Mon camion » n'apparaît que pour un commercial à qui un camion est affecté
+  const items = NAV[user.role].filter((it) => it.to !== '/van' || user.role === 'driver' || vehicles.some((v) => v.active && v.driver_id === user.id))
   // sur téléphone : 4 onglets en bas, le reste dans « Plus »
   const bottom = items.length > 5 ? items.slice(0, 4) : items
   const rest = items.length > 5 ? items.slice(4) : []

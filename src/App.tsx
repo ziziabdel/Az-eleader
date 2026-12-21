@@ -14,8 +14,9 @@ import { CatalogPage } from './pages/Portal'
 import { PricingPage, ProductsPage } from './pages/Products'
 import { RoutesPage, VisitsPage } from './pages/Routes'
 import { AuditsPage, SurveysPage } from './pages/Surveys'
+import { DeliveriesPage, PaymentsPage, VanPage, VehiclesPage } from './pages/Van'
 
-const HOME: Record<Role, string> = { admin: '/dashboard', manager: '/dashboard', sales: '/today', merch: '/today', customer: '/catalog' }
+const HOME: Record<Role, string> = { admin: '/dashboard', manager: '/dashboard', sales: '/today', merch: '/today', driver: '/deliveries', customer: '/catalog' }
 
 function Guard({ roles, children }: { roles: Role[]; children: React.ReactNode }) {
   const { user } = useSession()
@@ -34,10 +35,14 @@ function AppRoutes() {
         <Route index element={<Navigate to={HOME[user.role]} replace />} />
         <Route path="dashboard" element={<Guard roles={staff}><Dashboard /></Guard>} />
         <Route path="me" element={<Guard roles={['sales']}><Dashboard /></Guard>} />
-        <Route path="orders" element={<Guard roles={[...staff, 'sales', 'customer']}><OrdersList /></Guard>} />
-        <Route path="orders/:id" element={<Guard roles={[...staff, 'sales', 'customer']}><OrderDetail /></Guard>} />
-        <Route path="customers" element={<Guard roles={[...staff, 'sales', 'merch']}><CustomersList /></Guard>} />
-        <Route path="customers/:id" element={<Guard roles={[...staff, 'sales', 'merch']}><CustomerDetail /></Guard>} />
+        <Route path="orders" element={<Guard roles={[...staff, 'sales', 'customer', 'driver']}><OrdersList /></Guard>} />
+        <Route path="orders/:id" element={<Guard roles={[...staff, 'sales', 'customer', 'driver']}><OrderDetail /></Guard>} />
+        <Route path="customers" element={<Guard roles={[...staff, 'sales', 'merch', 'driver']}><CustomersList /></Guard>} />
+        <Route path="customers/:id" element={<Guard roles={[...staff, 'sales', 'merch', 'driver']}><CustomerDetail /></Guard>} />
+        <Route path="van" element={<Guard roles={['sales', 'driver']}><VanPage /></Guard>} />
+        <Route path="deliveries" element={<Guard roles={['driver', 'sales']}><DeliveriesPage /></Guard>} />
+        <Route path="vehicles" element={<Guard roles={staff}><VehiclesPage /></Guard>} />
+        <Route path="payments" element={<Guard roles={staff}><PaymentsPage /></Guard>} />
         <Route path="products" element={<Guard roles={staff}><ProductsPage /></Guard>} />
         <Route path="pricing" element={<Guard roles={staff}><PricingPage /></Guard>} />
         <Route path="routes" element={<Guard roles={staff}><RoutesPage /></Guard>} />

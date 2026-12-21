@@ -1,10 +1,11 @@
-import { all, byId, insert, isDemo, nowIso, update } from './db'
+import { all, byId, insert, isDemo, nowIso, update, updateLocal } from './db'
 import { exceedsCredit, nextOrderNumber, orderTotals } from './pricing'
 import type { Customer, Order, OrderLine, OrderStatus, User } from './types'
 
 /** Ce qu'un utilisateur a le droit de voir (en mode Supabase, les règles RLS font la même chose côté serveur). */
 export function visibleCustomers(me: User, customers: Customer[]) {
-  if (me.role === 'sales' || me.role === 'merch') return customers.filter((c) => c.sales_id === me.id || me.role === 'merch')
+  if (me.role === 'merch' || me.role === 'driver') return customers
+  if (me.role === 'sales') return customers.filter((c) => c.sales_id === me.id)
   if (me.role === 'customer') return customers.filter((c) => c.id === me.customer_id)
   return customers
 }
@@ -12,6 +13,10 @@ export function visibleOrders(me: User, orders: Order[]) {
   if (me.role === 'sales') return orders.filter((o) => o.sales_id === me.id || o.created_by === me.id)
   if (me.role === 'customer') return orders.filter((o) => o.customer_id === me.customer_id)
   if (me.role === 'merch') return []
+  if (me.role === 'driver') {
+    const mine = new Set(all('vehicles').filter((v) => v.driver_id === me.id).map((v) => v.id))
+    return orders.filter((o) => o.vehicle_id && mine.has(o.vehicle_id))
+  }
   return orders
 }
 
@@ -65,8 +70,14 @@ export function setOrderStatus(order: Order, status: OrderStatus, reason = '') {
   const customer = byId('customers', order.customer_id)
   if (!customer) return
   // l'encours client augmente à la validation et redescend si une commande validée est annulée
-  if (status === 'validee') update('customers', customer.id, { balance: Math.round((customer.balance + order.total_ttc) * 100) / 100 })
-  if (status === 'annulee' && order.status === 'validee') update('customers', customer.id, { balance: Math.max(0, Math.round((customer.balance - order.total_ttc) * 100) / 100) })
+  // (en mode serveur, un déclencheur PostgreSQL fait le même calcul : ici on ne l'applique qu'à l'écran)
+  if (status === 'validee') addToBalance(customer.id, order.total_ttc)
+  if (status === 'annulee' && order.status === 'validee') addToBalance(customer.id, -order.total_ttc)
+}
+
+export function addToBalance(customerId: string, delta: number) {
+  const c = byId('customers', customerId)
+  if (c) updateLocal('customers', c.id, { balance: Math.round((c.balance + delta) * 100) / 100 })
 }
 
 export function revenueOf(orders: Order[]) {

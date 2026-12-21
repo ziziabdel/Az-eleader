@@ -22,7 +22,8 @@ Sur l'écran de connexion, choisir un profil :
 |---|---|
 | Samira Benali — Administrateur | tout + produits, enquêtes, utilisateurs, paramètres |
 | Youssef Alaoui — Manager | tableau de bord, validation des commandes, tournées, visites, audits, réclamations, objectifs |
-| Hamza / Nadia / Omar — Commercial | ma tournée du jour, visite (check-in GPS, audit, photos, commande signée), mes commandes, mon objectif |
+| Hamza / Nadia / Omar — Commercial | ma tournée du jour, visite (check-in GPS, audit, photos, commande signée, encaissement), mes commandes, mon objectif. Hamza a un camion : vente directe depuis son stock |
+| Karim Ouazzani — Livreur | livraisons du jour de son camion, signature, encaissement, stock du camion, clôture de journée |
 | Imane Chraibi — Merchandiseur | tournée, visites, audits et photos (sans commande) |
 | Épicerie Al Baraka / Supérette Anfa — Client | catalogue avec ses prix et promotions, commandes, réclamations |
 
@@ -35,6 +36,11 @@ Sur l'écran de connexion, choisir un profil :
 - **Tournées & visites** : planning hebdomadaire par commercial, carte, check-in/check-out GPS, durée, note.
 - **Audits** : éditeur de questionnaires (oui/non, nombre, prix relevé, choix, texte, photo) avec logique conditionnelle,
   affectés par type de magasin ; résultats agrégés (taux de rupture, prix moyen…).
+- **Vente en camion** : stock par camion (chargement, ajustement, retour en fin de journée), vente directe avec contrôle du stock,
+  livraison des commandes validées affectées à un camion, encaissement (espèces, chèque, effet/LCN avec échéance, virement),
+  récapitulatif de caisse du jour, écran « Encaissements » pour le manager avec export CSV et échéances à venir.
+- **Solde client** : augmente quand une commande est validée ou livrée, baisse à chaque encaissement ; en vente directe,
+  un client au-delà de son plafond doit payer au moins le dépassement.
 - **Portail client B2B** : le point de vente commande lui-même, recommande une commande passée, dépose une réclamation avec photo.
 - **Pilotage** : CA, commandes, panier moyen, visites prévues/réalisées, taux de commande, CA par commercial vs objectif, top produits, carte.
 - **Hors ligne** : toutes les données de l'utilisateur sont gardées sur l'appareil ; les saisies partent au serveur au retour du réseau.
@@ -44,7 +50,8 @@ Sur l'écran de connexion, choisir un profil :
 
 1. Créer un projet sur [supabase.com](https://supabase.com) (offre gratuite pour commencer).
 2. **SQL Editor** → coller et exécuter `supabase/migrations/001_schema.sql`
-   (tables, isolation des entreprises par règles RLS, numérotation des commandes, stockage des photos).
+   (tables, isolation des entreprises par règles RLS, numérotation des commandes, stockage des photos),
+   puis `supabase/migrations/002_van.sql` (camions, stock, encaissements, rôle livreur, solde client calculé par le serveur).
 3. Créer la première entreprise et son administrateur :
    - **Authentication → Users → Add user** (e-mail + mot de passe) et copier son *User UID* ;
    - dans le SQL Editor :
@@ -64,6 +71,7 @@ React 19 + TypeScript + Vite, Tailwind CSS 4, vite-plugin-pwa (service worker), 
 ```
 src/lib/types.ts      modèle de données
 src/lib/db.ts         stockage local + file d'attente de synchronisation Supabase
+src/lib/van.ts        stock camion, vente directe, livraison, encaissements
 src/lib/pricing.ts    prix, promotions, TVA, plafond de crédit, numérotation, distance GPS
 src/lib/seed.ts       données de démonstration
 src/lib/i18n.tsx      traductions FR / AR / EN, sens droite-à-gauche pour l'arabe
@@ -75,5 +83,6 @@ supabase/migrations/  schéma SQL + règles de sécurité
 
 - Le mode Supabase a été vérifié sur un PostgreSQL local (schéma, numérotation, règles d'accès) mais **pas encore contre un vrai projet Supabase**.
 - Les photos sont dans un espace de stockage public (adresse longue et non devinable, mais sans contrôle d'accès à la lecture).
-- Pas encore : vente en camion, facturation fiscale, optimisation automatique des tournées, connecteurs ERP, notifications push,
+- Le stock d'un camion n'est pas bloqué côté serveur s'il devient négatif (deux appareils hors ligne sur le même camion) : il est contrôlé sur l'appareil.
+- Pas encore : facturation fiscale, stock d'entrepôt (le chargement des camions est saisi à la main), optimisation automatique des tournées, connecteurs ERP, notifications push,
   facturation de l'abonnement SaaS, création des comptes depuis l'application.

@@ -4,7 +4,9 @@ import { useI18n } from '../lib/i18n'
 import { createOrder } from '../lib/orders'
 import { activePromotions, basePriceFor, buildLine, exceedsCredit, lineHT, orderTotals, vatBreakdown } from '../lib/pricing'
 import { useMe } from '../lib/session'
-import type { Customer, Order } from '../lib/types'
+import type { Customer, Order, Vehicle } from '../lib/types'
+import { directSale, shortages, vanStock } from '../lib/van'
+import { emptyPayment, PaymentFields } from './Payment'
 import { Badge, Button, Field, Modal, SignaturePad } from './ui'
 
 type Cart = Record<string, { qty: number; discount: number }>
@@ -38,11 +40,13 @@ function Stepper({ value, onChange, step = 1 }: { value: number; onChange: (n: n
   )
 }
 
-export function OrderBuilder({ customer, mode, visitId, onDone }: {
+export function OrderBuilder({ customer, mode, visitId, onDone, vehicle }: {
   customer: Customer
   mode: 'field' | 'portal'
   visitId?: string
   onDone: (o: Order) => void
+  /** camion du commercial : permet la vente directe depuis son stock */
+  vehicle?: Vehicle
 }) {
   const { me, company } = useMe()
   const { t, dh, productName, lang } = useI18n()
@@ -50,6 +54,10 @@ export function OrderBuilder({ customer, mode, visitId, onDone }: {
   const categories = useTable('categories')
   const productPrices = useTable('product_prices')
   const promotions = useTable('promotions')
+  const moves = useTable('stock_moves')
+  const [direct, setDirect] = useState(!!vehicle)
+  const van = direct && vehicle ? vanStock(moves, vehicle.id) : null
+  const [payment, setPayment] = useState(emptyPayment())
   const ctx = { productPrices, promotions }
 
   const [cart, setCart] = useStoredCart(`dt:cart:${me.id}:${customer.id}:${visitId ?? 'portal'}`)
@@ -91,6 +99,15 @@ export function OrderBuilder({ customer, mode, visitId, onDone }: {
   const submit = () => {
     if (!lines.length) return setError(t('cart_empty'))
     if (mode === 'field' && company.signature_required && !signature) return setError(t('signature_missing'))
+    if (van && vehicle) {
+      if (payment.method !== 'especes' && payment.amount > 0 && !payment.reference.trim()) return setError(t('pay_reference'))
+      const res = directSale({ me, customer, vehicle, lines, payment, visitId, signature, comment })
+      if (res.error === 'stock') return setError(t('not_enough_stock'))
+      if (res.error === 'credit') return setError(t('min_cash', { n: dh(res.min ?? 0) }))
+      setCart({})
+      setReview(false)
+      return onDone(res.order!)
+    }
     const order = createOrder({ me, customer, lines, source: mode === 'field' ? 'terrain' : 'portail', visitId, signature, comment, deliveryDate: delivery })
     setCart({})
     setReview(false)
@@ -99,6 +116,15 @@ export function OrderBuilder({ customer, mode, visitId, onDone }: {
 
   return (
     <div>
+      {vehicle && mode === 'field' && (
+        <div className="mb-2 inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
+          {[true, false].map((d) => (
+            <button key={String(d)} onClick={() => setDirect(d)} className={`rounded-md px-3 py-1.5 text-xs font-medium ${direct === d ? 'bg-brand-700 text-white' : 'text-slate-600'}`}>
+              {d ? '🚚 ' + t('mode_vente_directe') : '🗓 ' + t('mode_prevente')}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="sticky top-0 z-10 -mx-1 space-y-2 bg-slate-50/95 px-1 pb-2 pt-1 backdrop-blur md:static md:bg-transparent">
         <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('search')} className="w-full" />
         <div className="flex gap-1.5 overflow-x-auto pb-1">
@@ -124,6 +150,7 @@ export function OrderBuilder({ customer, mode, visitId, onDone }: {
                   <span className="font-semibold tabular-nums">{dh(price)}</span>
                   <span className="text-xs text-slate-400">HT · {t('vat')} {p.vat}%</span>
                   {promos.map((pr) => <Badge key={pr.id} tone="amber">🏷 {pr.type === 'percent' ? `-${pr.percent}%` : `${pr.buy_qty}+${pr.free_qty}`}</Badge>)}
+                  {van && <Badge tone={(van.get(p.id) ?? 0) > 0 ? 'teal' : 'red'}>🚚 {van.get(p.id) ?? 0} {t('available')}</Badge>}
                 </div>
               </div>
               <Stepper value={qty} onChange={(n) => setQty(p.id, n)} />
@@ -139,7 +166,7 @@ export function OrderBuilder({ customer, mode, visitId, onDone }: {
             <div className="font-semibold tabular-nums">{dh(totals.total_ttc)} <span className="text-xs font-normal text-slate-300">TTC</span></div>
             <div className="text-xs text-slate-300">{lines.length} {t('lines')}</div>
           </div>
-          <Button onClick={() => { setError(''); setReview(true) }} disabled={!lines.length} className="bg-accent text-slate-900 hover:bg-amber-400">
+          <Button onClick={() => { setError(''); setPayment(emptyPayment(totals.total_ttc)); setReview(true) }} disabled={!lines.length} className="bg-accent text-slate-900 hover:bg-amber-400">
             {t('see_cart')} →
           </Button>
         </div>
@@ -162,7 +189,7 @@ export function OrderBuilder({ customer, mode, visitId, onDone }: {
               return (
                 <li key={l.product_id} className="flex flex-wrap items-center gap-3 py-2">
                   <ProductImage src={p.image} className="h-10 w-10 text-2xl" />
-                  <div className="min-w-0 flex-1">
+                  <div className="min-w-[10rem] flex-1">
                     <div className="truncate text-sm font-medium">{productName(p)}</div>
                     <div className="text-xs text-slate-500 tabular-nums">
                       {dh(l.unit_price)} × {l.qty}
@@ -192,14 +219,23 @@ export function OrderBuilder({ customer, mode, visitId, onDone }: {
             <div className="flex justify-between border-t border-slate-200 pt-1 text-base font-bold"><span>{t('total_ttc')}</span><span>{dh(totals.total_ttc)}</span></div>
           </div>
 
-          {overCredit && (
+          {van && shortages(lines, van).map((s) => (
+            <p key={s.product_id} className="rounded-lg bg-red-50 p-2 text-sm text-red-800">⚠ {t('not_enough_stock')} : {s.name} — {s.wanted} / {s.available}</p>
+          ))}
+          {van && (
+            <div className="rounded-lg border border-slate-200 p-3">
+              <div className="mb-2 text-sm font-semibold">💰 {t('payment')}</div>
+              <PaymentFields value={payment} onChange={setPayment} total={totals.total_ttc} />
+            </div>
+          )}
+          {overCredit && !van && (
             <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
               ⚠ {t('credit_warning', { a: dh(customer.balance + totals.total_ttc), b: dh(customer.credit_limit) })}
             </p>
           )}
 
           <div className="grid gap-3 md:grid-cols-2">
-            <Field label={t('delivery_date')}><input type="date" value={delivery} onChange={(e) => setDelivery(e.target.value)} lang={lang} /></Field>
+            {!van && <Field label={t('delivery_date')}><input type="date" value={delivery} onChange={(e) => setDelivery(e.target.value)} lang={lang} /></Field>}
             <Field label={t('comment')}><input value={comment} onChange={(e) => setComment(e.target.value)} /></Field>
           </div>
 

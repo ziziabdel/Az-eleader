@@ -1,4 +1,4 @@
-export type Role = 'admin' | 'manager' | 'sales' | 'merch' | 'customer'
+export type Role = 'admin' | 'manager' | 'sales' | 'merch' | 'driver' | 'customer'
 export type Lang = 'fr' | 'ar' | 'en'
 export type VatRate = 20 | 14 | 10 | 7 | 0
 
@@ -131,6 +131,11 @@ export interface Order extends Base {
   sales_id: string | null
   visit_id: string | null
   source: 'terrain' | 'portail'
+  /** prévente (livrée plus tard) ou vente directe depuis le camion (livrée sur place) */
+  mode?: 'prevente' | 'vente_directe'
+  /** camion qui livre la commande */
+  vehicle_id?: string | null
+  delivered_at?: string | null
   status: OrderStatus
   status_reason: string
   lines: OrderLine[]
@@ -198,6 +203,45 @@ export interface Target extends Base {
   amount: number
 }
 
+export interface Vehicle extends Base {
+  name: string
+  plate: string
+  /** vendeur-camion ou livreur affecté */
+  driver_id: string | null
+  active: boolean
+}
+
+export type MoveType = 'chargement' | 'vente' | 'livraison' | 'retour' | 'ajustement'
+
+/** Mouvement de stock camion : le stock est la somme des mouvements (pas de compteur modifiable,
+ *  donc pas de conflit entre appareils hors ligne). qty > 0 entre dans le camion, < 0 en sort. */
+export interface StockMove extends Base {
+  vehicle_id: string
+  product_id: string
+  qty: number
+  type: MoveType
+  order_id: string | null
+  note: string
+  created_at: string
+  created_by: string
+}
+
+export type PayMethod = 'especes' | 'cheque' | 'effet' | 'virement'
+
+export interface Payment extends Base {
+  customer_id: string
+  order_id: string | null
+  amount: number
+  method: PayMethod
+  /** n° de chèque / d'effet / de virement */
+  reference: string
+  /** échéance d'un chèque ou d'un effet */
+  due_date: string | null
+  vehicle_id: string | null
+  created_at: string
+  created_by: string
+}
+
 export interface Tables {
   companies: Company
   users: User
@@ -215,10 +259,14 @@ export interface Tables {
   photos: Photo
   claims: Claim
   targets: Target
+  vehicles: Vehicle
+  stock_moves: StockMove
+  payments: Payment
 }
 
 export type TableName = keyof Tables
 export const TABLES: TableName[] = [
   'companies', 'users', 'categories', 'products', 'price_lists', 'product_prices', 'promotions',
   'customers', 'routes', 'visits', 'orders', 'surveys', 'audit_responses', 'photos', 'claims', 'targets',
+  'vehicles', 'stock_moves', 'payments',
 ]

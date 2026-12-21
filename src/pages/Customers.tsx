@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { MapView } from '../components/charts'
 import { Badge, Button, Card, downloadCsv, Empty, Field, Modal, OrderStatusBadge, PageHeader, Progress, ResponsiveTable, SearchBox, StatTile, confirmAsk } from '../components/ui'
+import { CollectButton } from '../components/Payment'
 import { insert, remove, update, useTable } from '../lib/db'
 import { useI18n, type TKey } from '../lib/i18n'
 import { revenueOf, visibleCustomers } from '../lib/orders'
@@ -149,6 +150,8 @@ export function CustomerDetail() {
   const audits = useTable('audit_responses')
   const surveys = useTable('surveys')
   const photos = useTable('photos')
+  const payments = useTable('payments')
+  const vehicles = useTable('vehicles')
   const [edit, setEdit] = useState(false)
   const nav = useNavigate()
   const c = customers.find((x) => x.id === id)
@@ -173,6 +176,7 @@ export function CustomerDetail() {
           {c.phone && <a href={`tel:${c.phone.replace(/\s/g, '')}`} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm">📞 {c.phone}</a>}
           {c.lat != null && <a target="_blank" rel="noreferrer" href={`https://www.google.com/maps/dir/?api=1&destination=${c.lat},${c.lng}`} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm">🧭 {t('open_map')}</a>}
           {me.role !== 'merch' && <Button variant="secondary" onClick={() => setEdit(true)}>{t('edit')}</Button>}
+          {me.role !== 'merch' && <CollectButton customer={c} vehicleId={vehicles.find((v) => v.driver_id === me.id)?.id ?? null} />}
           {canVisit && <Button onClick={() => nav(`/visit/${c.id}`)}>▶ {t('start_visit')}</Button>}
         </>}
       />
@@ -197,6 +201,18 @@ export function CustomerDetail() {
                   <span>{o.number} · {dateFmt(o.created_at)}</span>
                   <span className="flex items-center gap-2 tabular-nums">{dh(o.total_ttc)} <OrderStatusBadge status={o.status} /></span>
                 </Link></li>
+              ))}
+            </ul>
+          ) : <p className="text-sm text-slate-500">{t('empty')}</p>}
+        </Card>
+        <Card title={t('nav_payments')}>
+          {payments.some((p) => p.customer_id === c.id) ? (
+            <ul className="divide-y divide-slate-100 text-sm">
+              {payments.filter((p) => p.customer_id === c.id).sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 8).map((p) => (
+                <li key={p.id} className="flex justify-between gap-2 py-1.5">
+                  <span>{dateFmt(p.created_at)} · {t(`pm_${p.method}` as TKey)}{p.due_date && <span className="text-xs text-slate-500"> ({t('due_date')} {dateFmt(p.due_date)})</span>}</span>
+                  <span className="tabular-nums">{dh(p.amount)}</span>
+                </li>
               ))}
             </ul>
           ) : <p className="text-sm text-slate-500">{t('empty')}</p>}

@@ -16,7 +16,7 @@ import { buildSeed } from './seed'
 type DB = { [K in TableName]: Tables[K][] }
 type Op = { op_id: string; table: TableName; kind: 'insert' | 'update' | 'delete'; id: string; row?: unknown; at: string }
 
-const DB_KEY = 'dt:db:v1'
+const DB_KEY = 'dt:db:v2'
 const OUTBOX_KEY = 'dt:outbox:v1'
 const SYNC_KEY = 'dt:lastsync:v1'
 
@@ -134,6 +134,14 @@ export function update<T extends TableName>(table: T, id: string, patch: Partial
   enqueue({ table, kind: 'update', id, row: updated })
   emit()
   return updated
+}
+
+/** Mise à jour sur l'appareil seulement : pour les valeurs que le serveur recalcule lui-même
+ *  (ex. encours client, tenu par des déclencheurs PostgreSQL). En démo, c'est la seule source. */
+export function updateLocal<T extends TableName>(table: T, id: string, patch: Partial<Tables[T]>) {
+  db = { ...db, [table]: (db[table] as Tables[T][]).map((r) => (r.id === id ? { ...r, ...patch } : r)) }
+  persist()
+  emit()
 }
 
 export function remove(table: TableName, id: string) {

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ProductImage } from '../components/OrderBuilder'
 import { ask, Badge, Button, Card, downloadCsv, Empty, OrderStatusBadge, PageHeader, ResponsiveTable, SearchBox } from '../components/ui'
-import { byId, useTable } from '../lib/db'
+import { byId, update, useTable } from '../lib/db'
 import { useI18n, type TKey } from '../lib/i18n'
 import { NEXT_STATUS, setOrderStatus, visibleOrders } from '../lib/orders'
 import { lineHT, vatBreakdown } from '../lib/pricing'
@@ -104,6 +104,8 @@ export function OrderDetail() {
   const { t, dh, dateFmt, productName } = useI18n()
   const orders = useTable('orders')
   const products = useTable('products')
+  const vehicles = useTable('vehicles')
+  const payments = useTable('payments')
   useTable('customers')
   const nav = useNavigate()
   const order = orders.find((o) => o.id === id)
@@ -143,6 +145,20 @@ export function OrderDetail() {
             }}>↻ {t('reorder')}</Button>}
           </>}
         />
+        <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
+          <Badge tone={order.mode === 'vente_directe' ? 'amber' : 'gray'}>{order.mode === 'vente_directe' ? '🚚 ' + t('mode_vente_directe') : t('mode_prevente')}</Badge>
+          {isStaff && order.status === 'validee' && order.mode !== 'vente_directe' ? (
+            <label className="flex items-center gap-2">{t('delivery_vehicle')}
+              <select value={order.vehicle_id ?? ''} onChange={(e) => update('orders', order.id, { vehicle_id: e.target.value || null })} className="py-1">
+                <option value="">—</option>
+                {vehicles.filter((v) => v.active).map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+              </select>
+            </label>
+          ) : order.vehicle_id && <span className="text-slate-500">🚚 {vehicles.find((v) => v.id === order.vehicle_id)?.name}{order.delivered_at && ` · ${t('st_livree')} ${dateFmt(order.delivered_at, true)}`}</span>}
+        </div>
+        {payments.some((p) => p.order_id === order.id) && (
+          <p className="mb-3 text-sm text-emerald-800">💰 {payments.filter((p) => p.order_id === order.id).map((p) => `${t(`pm_${p.method}` as TKey)} ${dh(p.amount)}`).join(' · ')}</p>
+        )}
         {order.status_reason && <p className="mb-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{t('reason')} : {order.status_reason === 'credit_limit' ? t('credit_exceeded') : order.status_reason}</p>}
       </div>
 

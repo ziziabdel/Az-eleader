@@ -126,7 +126,7 @@ export function TargetsPage() {
 
 /* ----------------------------------------------------------- utilisateurs */
 
-const ROLES: Role[] = ['admin', 'manager', 'sales', 'merch', 'customer']
+const ROLES: Role[] = ['admin', 'manager', 'sales', 'merch', 'driver', 'customer']
 
 export function UsersPage() {
   const { me } = useMe()

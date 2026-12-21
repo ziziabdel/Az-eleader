@@ -10,6 +10,8 @@ import { distanceMeters } from '../lib/pricing'
 import { useMe } from '../lib/session'
 import type { Customer } from '../lib/types'
 import { missingRequired, SurveyRunner } from './Surveys'
+import { CollectButton } from '../components/Payment'
+import { myVehicle } from '../lib/van'
 
 const todayStr = () => new Date().toISOString().slice(0, 10)
 const weekday = () => (new Date().getDay() === 0 ? 7 : new Date().getDay())
@@ -97,10 +99,11 @@ export function VisitPage() {
   const audits = useTable('audit_responses')
   const photos = useTable('photos')
   const orders = useTable('orders')
+  const vehicles = useTable('vehicles')
   const nav = useNavigate()
   const [busy, setBusy] = useState(false)
   const [warning, setWarning] = useState('')
-  const [tab, setTab] = useState<'audit' | 'photos' | 'order' | 'note'>(me.role === 'sales' ? 'order' : 'audit')
+  const [tab, setTab] = useState<'audit' | 'photos' | 'order' | 'payment' | 'note'>(me.role === 'sales' ? 'order' : 'audit')
   const [surveyId, setSurveyId] = useState('')
   const [answers, setAnswers] = useState<Record<string, string>>({})
   const [auditMsg, setAuditMsg] = useState('')
@@ -183,6 +186,7 @@ export function VisitPage() {
     ...(applicable.length ? [{ k: 'audit' as const, label: t('step_audit'), n: visitAudits.length }] : []),
     { k: 'photos' as const, label: t('step_photos'), n: visitPhotos.length },
     ...(me.role === 'sales' ? [{ k: 'order' as const, label: t('step_order'), n: visitOrders.length }] : []),
+    ...(me.role === 'sales' ? [{ k: 'payment' as const, label: t('step_payment'), n: 0 }] : []),
     { k: 'note' as const, label: t('step_note'), n: visit.note ? 1 : 0 },
   ]
 
@@ -237,7 +241,14 @@ export function VisitPage() {
             <ul className="mb-3 space-y-1 text-sm">{visitOrders.map((o) => <li key={o.id}><Link to={`/orders/${o.id}`} className="text-brand-700 underline">{o.number} · {o.total_ttc.toFixed(2)} DH</Link></li>)}</ul>
             <Button variant="secondary" onClick={() => setTab('note')}>{t('step_note')} →</Button>
           </Card>
-        ) : <OrderBuilder customer={c} mode="field" visitId={visit.id} onDone={() => setTab('note')} />
+        ) : <OrderBuilder customer={c} mode="field" visitId={visit.id} vehicle={myVehicle(me, vehicles)} onDone={() => setTab('note')} />
+      )}
+
+      {tab === 'payment' && (
+        <Card>
+          <p className="mb-3 text-sm">{t('balance')} : <b className={`tabular-nums ${c.balance > c.credit_limit ? 'text-red-700' : ''}`}>{c.balance.toFixed(2)} DH</b> / {c.credit_limit} DH</p>
+          <CollectButton customer={c} vehicleId={myVehicle(me, vehicles)?.id ?? null} />
+        </Card>
       )}
 
       {tab === 'note' && (

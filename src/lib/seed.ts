@@ -1,8 +1,8 @@
 /** Données de démonstration (entreprise fictive au Maroc). Aucune donnée réelle. */
 import { buildLine, nextOrderNumber, orderTotals } from './pricing'
 import type {
-  AuditResponse, Category, Claim, Company, Customer, CustomerType, Order, PriceList, Product, ProductPrice,
-  Promotion, Route, Survey, Tables, Target, User, VatRate, Visit,
+  AuditResponse, Category, Claim, Company, Customer, CustomerType, Order, Payment, PayMethod, PriceList, Product, ProductPrice,
+  Promotion, Route, StockMove, Survey, Tables, Target, User, VatRate, Vehicle, Visit,
 } from './types'
 
 type DB = { [K in keyof Tables]: Tables[K][] }
@@ -41,6 +41,7 @@ export function buildSeed(): DB {
     { id: 'u-s2', company_id: C, role: 'sales', name: 'Nadia Tazi', email: 'nadia@demo.ma', phone: '+212 600 000 012', lang: 'ar', active: true },
     { id: 'u-s3', company_id: C, role: 'sales', name: 'Omar Berrada', email: 'omar@demo.ma', phone: '+212 600 000 013', lang: 'fr', active: true },
     { id: 'u-m1', company_id: C, role: 'merch', name: 'Imane Chraibi', email: 'imane@demo.ma', phone: '+212 600 000 021', lang: 'fr', active: true },
+    { id: 'u-d1', company_id: C, role: 'driver', name: 'Karim Ouazzani', email: 'karim@demo.ma', phone: '+212 600 000 031', lang: 'fr', active: true },
   ]
   const salesIds = ['u-s1', 'u-s2', 'u-s3']
 
@@ -195,7 +196,7 @@ export function buildSeed(): DB {
           const totals = orderTotals(lines)
           orders.push({
             id: `o-${vid}`, company_id: C, number: nextOrderNumber(orders, C, d), customer_id: cid, sales_id: s, visit_id: vid,
-            source: 'terrain', status: off < -3 ? 'livree' : 'validee', status_reason: '', lines, ...totals,
+            source: 'terrain', mode: 'prevente', vehicle_id: 'v2', delivered_at: off < -3 ? iso(day(off + 1)) : null, status: off < -3 ? 'livree' : 'validee', status_reason: '', lines, ...totals,
             signature: null, comment: '', delivery_date: ymd(day(off + 1)), created_at: iso(end), created_by: s,
           })
         }
@@ -221,7 +222,7 @@ export function buildSeed(): DB {
     const d = day(off)
     orders.push({
       id: `o-portal-${cid}-${off}`, company_id: C, number: nextOrderNumber(orders, C, d), customer_id: cid, sales_id: cust.sales_id, visit_id: null,
-      source: 'portail', status, status_reason: status === 'a_valider' ? 'credit_limit' : '', lines, ...orderTotals(lines),
+      source: 'portail', mode: 'prevente', vehicle_id: status === 'validee' ? 'v2' : null, delivered_at: null, status, status_reason: status === 'a_valider' ? 'credit_limit' : '', lines, ...orderTotals(lines),
       signature: null, comment: 'Livraison le matin svp', delivery_date: ymd(day(off + 2)), created_at: iso(d), created_by: cid === 'cu1' ? 'u-c1' : 'u-c2',
     })
   }
@@ -237,8 +238,39 @@ export function buildSeed(): DB {
   const month = ymd(new Date()).slice(0, 7)
   const targets: Target[] = salesIds.map((s, i) => ({ id: `t-${s}-${month}`, company_id: C, sales_id: s, month, amount: [180000, 150000, 160000][i] }))
 
+  // camions : Hamza vend en direct depuis le camion 1, Karim livre les préventes avec le camion 2
+  const vehicles: Vehicle[] = [
+    { id: 'v1', company_id: C, name: 'Camion 1 — vente directe', plate: '12345-A-6', driver_id: 'u-s1', active: true },
+    { id: 'v2', company_id: C, name: 'Camion 2 — livraisons', plate: '67890-B-6', driver_id: 'u-d1', active: true },
+  ]
+  const morning = new Date()
+  morning.setHours(7, 30, 0, 0)
+  const stock_moves: StockMove[] = []
+  products.forEach((p, i) => {
+    stock_moves.push({ id: `sm-v1-${p.id}`, company_id: C, vehicle_id: 'v1', product_id: p.id, qty: [40, 30, 24, 24, 20][i % 5], type: 'chargement', order_id: null, note: 'Chargement du matin', created_at: iso(morning), created_by: 'u-manager' })
+  })
+  // camion 2 : chargé avec ce qu'il faut pour les commandes validées à livrer, plus une marge
+  const toDeliver = new Map<string, number>()
+  orders.filter((o) => o.status === 'validee').forEach((o) => o.lines.forEach((l) => toDeliver.set(l.product_id, (toDeliver.get(l.product_id) ?? 0) + l.qty + l.free_qty)))
+  for (const [pid, q] of toDeliver) {
+    stock_moves.push({ id: `sm-v2-${pid}`, company_id: C, vehicle_id: 'v2', product_id: pid, qty: q + 6, type: 'chargement', order_id: null, note: 'Chargement du matin', created_at: iso(morning), created_by: 'u-manager' })
+  }
+
+  // encaissements des 60 derniers jours sur les commandes livrées
+  const methods: PayMethod[] = ['especes', 'especes', 'especes', 'cheque', 'effet', 'virement']
+  const payments: Payment[] = orders.filter((o) => o.status === 'livree' && rand() < 0.85).map((o) => {
+    const method = pick(methods)
+    const at = o.delivered_at ?? o.created_at
+    return {
+      id: `pay-${o.id}`, company_id: C, customer_id: o.customer_id, order_id: o.id, amount: o.total_ttc, method,
+      reference: method === 'especes' ? '' : String(1000000 + Math.floor(rand() * 8999999)),
+      due_date: method === 'cheque' || method === 'effet' ? ymd(new Date(new Date(at).getTime() + 30 * 86400000)) : null,
+      vehicle_id: 'v2', created_at: at, created_by: 'u-d1',
+    }
+  })
+
   return {
     companies, users, categories, products, price_lists, product_prices, promotions, customers, routes,
-    visits, orders, surveys, audit_responses, photos: [], claims, targets,
+    visits, orders, surveys, audit_responses, photos: [], claims, targets, vehicles, stock_moves, payments,
   }
 }
